@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pour Over Coffee Guide</title>
+  <meta name="description" content="Get personalized pour over coffee recipes based on your brewer, grinder, and coffee.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>☕</text></svg>">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/lucide-react@0.263.1/dist/umd/lucide-react.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            stone: {
+              50: '#fafaf9',
+              100: '#f5f5f4',
+              200: '#e7e5e4',
+              300: '#d6d3d1',
+              400: '#a8a29e',
+              500: '#78716c',
+              600: '#57534e',
+              700: '#44403c',
+              800: '#292524',
+              900: '#1c1917',
+            },
+            amber: {
+              50: '#fffbeb',
+              100: '#fef3c7',
+              200: '#fde68a',
+              300: '#fcd34d',
+              400: '#fbbf24',
+              500: '#f59e0b',
+              600: '#d97706',
+              700: '#b45309',
+              800: '#92400e',
+              900: '#78350f',
+            },
+            orange: {
+              50: '#fff7ed',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #d97706;
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #d97706;
+      cursor: pointer;
+      border: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState } = React;
+    const { Coffee, Droplets, Thermometer, Clock, ChevronRight, ChevronLeft, ChevronDown, Scale, Info } = lucideReact;
+
+    // Coffee recipe database with brewing parameters
+    const brewers = {
+      v60: {
+        name: 'Hario V60',
+        ratio: { min: 15, max: 17, default: 16 },
+        grindSize: 'medium-fine',
+        grindDescription: 'Like table salt',
+        pourStyle: 'pulse',
+        bloomTime: 45,
+        totalTime: { min: 210, max: 270 },
+        notes: 'The V60 rewards precision. Its spiral ribs and large hole allow fast flow, so grind size and pour rate are critical.',
+      },
+      chemex: {
+        name: 'Chemex',
+        ratio: { min: 14, max: 16, default: 15 },
+        grindSize: 'medium-coarse',
+        grindDescription: 'Like coarse sea salt',
+        pourStyle: 'continuous',
+        bloomTime: 45,
+        totalTime: { min: 240, max: 300 },
+        notes: 'The thick Chemex filters remove more oils, producing a cleaner, brighter cup. Use a slightly coarser grind than V60.',
+      },
+      kalita: {
+        name: 'Kalita Wave',
+        ratio: { min: 15, max: 17, default: 16 },
+        grindSize: 'medium',
+        grindDescription: 'Like granulated sugar',
+        pourStyle: 'pulse',
+        bloomTime: 40,
+        totalTime: { min: 210, max: 270 },
+        notes: 'The flat bottom and three small holes create a more forgiving brew. Great for consistency.',
+      },
+      origami: {
+        name: 'Origami Dripper',
+        ratio: { min: 15, max: 17, default: 16 },
+        grindSize: 'medium-fine',
+        grindDescription: 'Like table salt',
+        pourStyle: 'pulse',
+        bloomTime: 40,
+        totalTime: { min: 200, max: 260 },
+        notes: 'Versatile dripper that works with both conical and wave filters. Adjust grind based on filter choice.',
+      },
+      melitta: {
+        name: 'Melitta',
+        ratio: { min: 15, max: 17, default: 16 },
+        grindSize: 'medium',
+        grindDescription: 'Like granulated sugar',
+        pourStyle: 'pulse',
+        bloomTime: 30,
+        totalTime: { min: 180, max: 240 },
+        notes: 'Classic and forgiving. The small holes slow drainage, making it less sensitive to technique.',
+      },
+      clever: {
+        name: 'Clever Dripper',
+        ratio: { min: 14, max: 16, default: 15 },
+        grindSize: 'medium-coarse',
+        grindDescription: 'Like coarse sea salt',
+        pourStyle: 'immersion',
+        bloomTime: 0,
+        totalTime: { min: 180, max: 240 },
+        notes: 'Immersion brewer with pour over convenience. Steep time matters more than pour technique.',
+      },
+      stagg: {
+        name: 'Fellow Stagg [X/XF]',
+        ratio: { min: 15, max: 17, default: 16 },
+        grindSize: 'medium-fine',
+        grindDescription: 'Like table salt',
+        pourStyle: 'pulse',
+        bloomTime: 45,
+        totalTime: { min: 210, max: 270 },
+        notes: 'The ratio-based fill lines make hitting targets easy. The double-wall keeps temp stable. Steep sides encourage an even bed.',
+      },
+    };
+
+    const coffeeProfiles = {
+      light: {
+        name: 'Light Roast',
+        description: 'Bright, acidic, floral/fruity notes',
+        tempAdjust: 2,
+        ratioAdjust: 0,
+        notes: 'Light roasts are denser and need higher temps to extract properly. Expect more acidity and origin character.',
+      },
+      'light-medium': {
+        name: 'Light-Medium Roast',
+        description: 'Balanced acidity with some sweetness',
+        tempAdjust: 1,
+        ratioAdjust: 0,
+        notes: 'A versatile roast level that balances origin flavors with roast development.',
+      },
+      medium: {
+        name: 'Medium Roast',
+        description: 'Balanced, sweet, nutty/chocolate notes',
+        tempAdjust: 0,
+        ratioAdjust: 0,
+        notes: 'The sweet spot for many coffees. Good balance of acidity, sweetness, and body.',
+      },
+      'medium-dark': {
+        name: 'Medium-Dark Roast',
+        description: 'Lower acidity, more body, caramel notes',
+        tempAdjust: -1,
+        ratioAdjust: 0.5,
+        notes: 'Roast flavors become more prominent. Lower temps prevent bitterness.',
+      },
+      dark: {
+        name: 'Dark Roast',
+        description: 'Bold, smoky, bitter-sweet, low acidity',
+        tempAdjust: -2,
+        ratioAdjust: 1,
+        notes: 'Dark roasts extract quickly. Use lower temps and slightly higher ratios to avoid over-extraction.',
+      },
+    };
+
+    const waterTypes = {
+      tap: { name: 'Tap Water', note: 'Results vary by location. If your tap water tastes good, it\'ll make good coffee.' },
+      filtered: { name: 'Filtered (Brita, etc.)', note: 'Good choice for most brewing. Removes chlorine while keeping some minerals.' },
+      bottled: { name: 'Bottled Spring Water', note: 'Consistent mineral content. Third Wave Water or Crystal Geyser are popular choices.' },
+      distilled: { name: 'Distilled/RO', note: 'Too pure for good extraction. Add mineral packets if using.' },
+    };
+
+    const origins = {
+      ethiopia: { name: 'Ethiopia', tempAdjust: 1, notes: 'Birthplace of coffee. Expect floral, fruity, tea-like qualities. Higher temps help unlock complexity.' },
+      kenya: { name: 'Kenya', tempAdjust: 1, notes: 'Bright, juicy acidity with berry and citrus notes. Benefits from higher extraction.' },
+      colombia: { name: 'Colombia', tempAdjust: 0, notes: 'Well-balanced with nutty, caramel sweetness and mild fruit. Very versatile.' },
+      brazil: { name: 'Brazil', tempAdjust: -1, notes: 'Low acidity, heavy body, chocolate and nut flavors. Lower temps prevent bitterness.' },
+      guatemala: { name: 'Guatemala', tempAdjust: 0, notes: 'Complex with chocolate, spice, and fruit. Balanced approach works well.' },
+      costarica: { name: 'Costa Rica', tempAdjust: 0, notes: 'Clean, bright, honey sweetness. Responds well to precise brewing.' },
+      panama: { name: 'Panama', tempAdjust: 1, notes: 'Often delicate and floral (especially Gesha). Higher temps for full expression.' },
+      yemen: { name: 'Yemen', tempAdjust: 1, notes: 'Wild, wine-like, dried fruit complexity. Needs heat to unlock depth.' },
+      indonesia: { name: 'Indonesia (Sumatra, Java)', tempAdjust: -1, notes: 'Earthy, herbal, full body, low acidity. Lower temps tame intensity.' },
+      rwanda: { name: 'Rwanda', tempAdjust: 1, notes: 'Bright, complex, often floral and citrusy. Similar approach to Kenya.' },
+      peru: { name: 'Peru', tempAdjust: 0, notes: 'Mild, sweet, nutty with gentle fruit. Forgiving to brew.' },
+      mexico: { name: 'Mexico', tempAdjust: 0, notes: 'Light body, nutty, mild chocolate. Easy-drinking and approachable.' },
+      other: { name: 'Other / Blend', tempAdjust: 0, notes: 'Start with standard parameters and adjust to taste.' },
+    };
+
+    const processes = {
+      washed: { name: 'Washed / Wet Process', ratioAdjust: 0, grindAdjust: 0, notes: 'Clean, bright, origin-forward. The most forgiving process to brew.' },
+      natural: { name: 'Natural / Dry Process', ratioAdjust: 0.5, grindAdjust: 1, notes: 'Fruity, wine-like, heavier body. Grind slightly coarser to avoid over-extraction of fruit sugars.' },
+      honey: { name: 'Honey / Pulped Natural', ratioAdjust: 0, grindAdjust: 0, notes: 'Sweet, balanced between washed and natural. Some fruit, good clarity.' },
+      anaerobic: { name: 'Anaerobic / Carbonic', ratioAdjust: 0.5, grindAdjust: 1, notes: 'Intense, funky, tropical. These wild flavors can overwhelm—brew a bit weaker.' },
+      experimental: { name: 'Other Experimental', ratioAdjust: 0.5, grindAdjust: 1, notes: 'Proceed with curiosity! Start conservative and adjust.' },
+      unknown: { name: 'Not Sure', ratioAdjust: 0, grindAdjust: 0, notes: 'No worries—standard parameters will work fine.' },
+    };
+
+    const altitudeRanges = {
+      low: { name: 'Low (under 1200m)', tempAdjust: -1, notes: 'Lower density beans. Slightly lower temps prevent over-extraction.' },
+      medium: { name: 'Medium (1200-1600m)', tempAdjust: 0, notes: 'Good balance of density and development.' },
+      high: { name: 'High (1600-2000m)', tempAdjust: 1, notes: 'Denser beans with more complex sugars. Higher temps help extract.' },
+      veryhigh: { name: 'Very High (2000m+)', tempAdjust: 2, notes: 'Very dense, often exceptional complexity. Push the temperature.' },
+      unknown: { name: 'Not Sure', tempAdjust: 0, notes: 'Standard parameters will work well.' },
+    };
+
+    const grindSettings = {
+      'medium-fine': { 
+        commandante: '20-24 clicks', 
+        baratza: '12-15 (Encore) / 2.5-3.5 (Virtuoso+)', 
+        timemore: '18-22 clicks (C2) / 6-7 rotations (C3)', 
+        '1zpresso': 'JX: 2.0-2.4 rotations / K series: 3.5-4.0',
+        ode: '2.1 - 2.2 (start at 2.1, adjust up if draining too slow)'
+      },
+      'medium': { 
+        commandante: '24-28 clicks', 
+        baratza: '15-20 (Encore) / 3.5-5.0 (Virtuoso+)', 
+        timemore: '22-26 clicks (C2) / 7-8 rotations (C3)', 
+        '1zpresso': 'JX: 2.4-2.8 rotations / K series: 4.0-4.5',
+        ode: '3.0 - 3.2 (middle of pour over range)'
+      },
+      'medium-coarse': { 
+        commandante: '28-32 clicks', 
+        baratza: '20-25 (Encore) / 5.0-7.0 (Virtuoso+)', 
+        timemore: '26-30 clicks (C2) / 8-9 rotations (C3)', 
+        '1zpresso': 'JX: 2.8-3.2 rotations / K series: 4.5-5.0',
+        ode: '4.0 - 4.2 (coarser end, good for Chemex/Clever)'
+      },
+    };
+
+    function PourOverApp() {
+      const [step, setStep] = useState(0);
+      const [setup, setSetup] = useState({
+        brewer: '',
+        coffeeProfile: '',
+        waterType: 'filtered',
+        coffeeAmount: 20,
+        hasGooseneck: true,
+        hasScale: true,
+        grinder: '',
+        coffeeName: '',
+        origin: '',
+        process: '',
+        flavorNotes: '',
+        altitude: '',
+        roaster: '',
+        daysOffRoast: '',
+      });
+      const [showRecipe, setShowRecipe] = useState(false);
+      const [expandedTroubleshoot, setExpandedTroubleshoot] = useState(null);
+
+      const updateSetup = (key, value) => {
+        setSetup(prev => ({ ...prev, [key]: value }));
+      };
+
+      const generateRecipe = () => {
+        const brewer = brewers[setup.brewer];
+        const profile = coffeeProfiles[setup.coffeeProfile];
+        const origin = setup.origin ? origins[setup.origin] : null;
+        const process = setup.process ? processes[setup.process] : null;
+        const altitude = setup.altitude ? altitudeRanges[setup.altitude] : null;
+        const daysOffRoast = setup.daysOffRoast || 10;
+        
+        // Calculate ratio adjustments
+        let ratioAdjust = profile.ratioAdjust;
+        if (process) ratioAdjust += process.ratioAdjust;
+        
+        const ratio = brewer.ratio.default + ratioAdjust;
+        const waterAmount = Math.round(setup.coffeeAmount * ratio);
+        
+        // Calculate temperature adjustments
+        let tempAdjust = profile.tempAdjust;
+        if (origin) tempAdjust += origin.tempAdjust;
+        if (altitude) tempAdjust += altitude.tempAdjust;
+        
+        // Clamp temperature to reasonable range
+        const baseTemp = 96;
+        const temp = Math.min(100, Math.max(88, baseTemp + tempAdjust));
+        
+        // Adjust bloom time based on freshness
+        let bloomTime = brewer.bloomTime;
+        let bloomNotes = '';
+        if (daysOffRoast < 5) {
+          bloomTime += 15;
+          bloomNotes = 'Extended bloom for very fresh coffee—lots of CO2 to release.';
+        } else if (daysOffRoast > 21) {
+          bloomTime -= 10;
+          bloomNotes = 'Shorter bloom for older coffee—less degassing needed.';
+        }
+        
+        // Grind adjustment notes
+        let grindNotes = [];
+        if (process && process.grindAdjust > 0) {
+          grindNotes.push('Grind slightly coarser for this processing method');
+        }
+        if (daysOffRoast > 21) {
+          grindNotes.push('Consider grinding finer to compensate for staling');
+        }
+        
+        const bloomWater = setup.coffeeAmount * 2;
+        const remainingWater = waterAmount - bloomWater;
+        
+        let pourSteps = [];
+        
+        if (brewer.pourStyle === 'immersion') {
+          pourSteps = [
+            { time: 0, action: `Pour all ${waterAmount}g of water`, water: waterAmount },
+            { time: 120, action: 'Give a gentle stir', water: 0 },
+            { time: 150, action: 'Place on cup and release', water: 0 },
+          ];
+        } else if (brewer.pourStyle === 'pulse') {
+          const pours = 3;
+          const pourAmount = Math.round(remainingWater / pours);
+          pourSteps = [
+            { time: 0, action: `Bloom: Pour ${bloomWater}g in circles`, water: bloomWater },
+            { time: bloomTime, action: `First pour: Add ${pourAmount}g`, water: pourAmount },
+            { time: bloomTime + 30, action: `Second pour: Add ${pourAmount}g`, water: pourAmount },
+            { time: bloomTime + 60, action: `Final pour: Add remaining water to ${waterAmount}g`, water: remainingWater - (pourAmount * 2) },
+          ];
+        } else {
+          pourSteps = [
+            { time: 0, action: `Bloom: Pour ${bloomWater}g in circles`, water: bloomWater },
+            { time: bloomTime, action: `Continuous pour: Slowly add remaining ${remainingWater}g in steady spirals`, water: remainingWater },
+          ];
+        }
+        
+        // Collect all relevant tips
+        const tips = [];
+        tips.push(brewer.notes);
+        tips.push(profile.notes);
+        if (origin) tips.push(origin.notes);
+        if (process) tips.push(process.notes);
+        if (altitude && altitude.notes !== 'Standard parameters will work well.') tips.push(altitude.notes);
+        if (bloomNotes) tips.push(bloomNotes);
+        
+        return {
+          brewer,
+          profile,
+          origin,
+          process,
+          altitude,
+          daysOffRoast,
+          coffeeName: setup.coffeeName,
+          flavorNotes: setup.flavorNotes,
+          ratio: Math.round(ratio * 10) / 10,
+          coffeeAmount: setup.coffeeAmount,
+          waterAmount,
+          temp,
+          grindSize: brewer.grindSize,
+          grindDescription: brewer.grindDescription,
+          grindSettings: grindSettings[brewer.grindSize],
+          grindNotes,
+          bloomWater,
+          bloomTime,
+          totalTime: brewer.totalTime,
+          pourSteps,
+          tips,
+        };
+      };
+
+      const steps = [
+        // Step 0: Brewer Selection
+        <div key="brewer" className="space-y-4">
+          <h2 className="text-xl font-semibold text-stone-800 mb-2">What pour over brewer do you have?</h2>
+          <div className="grid grid-cols-2 gap-3">
+            {Object.entries(brewers).map(([key, brewer]) => (
+              <button
+                key={key}
+                onClick={() => updateSetup('brewer', key)}
+                className={`p-4 rounded-xl border-2 text-left transition-all ${
+                  setup.brewer === key
+                    ? 'border-amber-600 bg-amber-50'
+                    : 'border-stone-200 hover:border-stone-300 bg-white'
+                }`}
+              >
+                <div className="font-medium text-stone-800">{brewer.name}</div>
+                <div className="text-sm text-stone-500 mt-1">{brewer.grindSize} grind</div>
+              </button>
+            ))}
+          </div>
+        </div>,
+
+        // Step 1: Coffee Profile
+        <div key="profile" className="space-y-4">
+          <h2 className="text-xl font-semibold text-stone-800 mb-2">What roast level is your coffee?</h2>
+          <div className="space-y-3">
+            {Object.entries(coffeeProfiles).map(([key, profile]) => (
+              <button
+                key={key}
+                onClick={() => updateSetup('coffeeProfile', key)}
+                className={`w-full p-4 rounded-xl border-2 text-left transition-all ${
+                  setup.coffeeProfile === key
+                    ? 'border-amber-600 bg-amber-50'
+                    : 'border-stone-200 hover:border-stone-300 bg-white'
+                }`}
+              >
+                <div className="font-medium text-stone-800">{profile.name}</div>
+                <div className="text-sm text-stone-500">{profile.description}</div>
+              </button>
+            ))}
+          </div>
+        </div>,
+
+        // Step 2: Coffee Details
+        <div key="coffeedetails" className="space-y-5">
+          <h2 className="text-xl font-semibold text-stone-800 mb-2">Tell me about your coffee</h2>
+          <p className="text-sm text-stone-500 -mt-2">Optional—add what you know for a more tailored recipe</p>
+          
+          <div>
+            <label className="block text-sm font-medium text-stone-600 mb-2">Coffee Name / Roaster</label>
+            <input
+              type="text"
+              value={setup.coffeeName}
+              onChange={(e) => updateSetup('coffeeName', e.target.value)}
+              placeholder="e.g., Onyx Geometry, Blue Bottle Hayes Valley"
+              className="w-full p-3 rounded-xl border-2 border-stone-200 bg-white text-stone-800 placeholder-stone-400 focus:border-amber-600 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-stone-600 mb-2">Origin</label>
+            <select
+              value={setup.origin}
+              onChange={(e) => updateSetup('origin', e.target.value)}
+              className="w-full p-3 rounded-xl border-2 border-stone-200 bg-white text-stone-800 focus:border-amber-600 focus:outline-none"
+            >
+              <option value="">Select origin...</option>
+              {Object.entries(origins).map(([key, origin]) => (
+                <option key={key} value={key}>{origin.name}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-stone-600 mb-2">Processing Method</label>
+            <select
+              value={setup.process}
+              onChange={(e) => updateSetup('process', e.target.value)}
+              className="w-full p-3 rounded-xl border-2 border-stone-200 bg-white text-stone-800 focus:border-amber-600 focus:outline-none"
+            >
+              <option value="">Select process...</option>
+              {Object.entries(processes).map(([key, process]) => (
+                <option key={key} value={key}>{process.name}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-stone-600 mb-2">Growing Altitude</label>
+            <select
+              value={setup.altitude}
+              onChange={(e) => updateSetup('altitude', e.target.value)}
+              className="w-full p-3 rounded-xl border-2 border-stone-200 bg-white text-stone-800 focus:border-amber-600 focus:outline-none"
+            >
+              <option value="">Select altitude...</option>
+              {Object.entries(altitudeRanges).map(([key, alt]) => (
+                <option key={key} value={key}>{alt.name}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-stone-600 mb-2">Days Off Roast</label>
+            <div className="flex items-center gap-4">
+              <input
+                type="range"
+                min="1"
+                max="30"
+                value={setup.daysOffRoast || 10}
+                onChange={(e) => updateSetup('daysOffRoast', parseInt(e.target.value))}
+                className="flex-1 h-2 bg-stone-200 rounded-lg appearance-none cursor-pointer"
+              />
+              <span className="text-lg font-medium text-stone-800 w-20">{setup.daysOffRoast || 10} days</span>
+            </div>
+            <div className="text-sm text-stone-500 mt-1">
+              {(setup.daysOffRoast || 10) < 5 ? 'Very fresh—may need longer bloom' : 
+               (setup.daysOffRoast || 10) < 14 ? 'Peak freshness window' : 
+               (setup.daysOffRoast || 10) < 21 ? 'Still good, slightly less CO2' : 'Getting stale—grind finer'}
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-stone-600 mb-2">Tasting Notes (from bag)</label>
+            <input
+              type="text"
+              value={setup.flavorNotes}
+              onChange={(e) => updateSetup('flavorNotes', e.target.value)}
+              placeholder="e.g., blueberry, chocolate, citrus"
+              className="w-full p-3 rounded-xl border-2 border-stone-200 bg-white text-stone-800 placeholder-stone-400 focus:border-amber-600 focus:outline-none"
+            />
+          </div>
+        </div>,
+
+        // Step 3: Equipment
+        <div key="equipment" className="space-y-6">
+          <h2 className="text-xl font-semibold text-stone-800 mb-2">Tell me about your equipment</h2>
+          
+          <div>
+            <label className="block text-sm font-medium text-stone-600 mb-2">How much coffee? (grams)</label>
+            <div className="flex items-center gap-4">
+              <input
+                type="range"
+                min="10"
+                max="40"
+                value={setup.coffeeAmount}
+                onChange={(e) => updateSetup('coffeeAmount', parseInt(e.target.value))}
+                className="flex-1 h-2 bg-stone-200 rounded-lg appearance-none cursor-pointer"
+              />
+              <span className="text-lg font-medium text-stone-800 w-12">{setup.coffeeAmount}g</span>
+            </div>
+            <div className="text-sm text-stone-500 mt-1">
+              {setup.coffeeAmount < 15 ? '1 small cup' : setup.coffeeAmount < 25 ? '1-2 cups' : '2-3 cups'}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={setup.hasGooseneck}
+                onChange={(e) => updateSetup('hasGooseneck', e.target.checked)}
+                className="w-5 h-5 rounded border-stone-300 text-amber-600 focus:ring-amber-500"
+              />
+              <span className="text-stone-700">I have a gooseneck kettle</span>
+            </label>
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={setup.hasScale}
+                onChange={(e) => updateSetup('hasScale', e.target.checked)}
+                className="w-5 h-5 rounded border-stone-300 text-amber-600 focus:ring-amber-500"
+              />
+              <span className="text-stone-700">I have a kitchen scale</span>
+            </label>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-stone-600 mb-2">Grinder (optional, for settings)</label>
+            <select
+              value={setup.grinder}
+              onChange={(e) => updateSetup('grinder', e.target.value)}
+              className="w-full p-3 rounded-xl border-2 border-stone-200 bg-white text-stone-800 focus:border-amber-600 focus:outline-none"
+            >
+              <option value="">Select grinder...</option>
+              <option value="commandante">Commandante</option>
+              <option value="timemore">Timemore C2/C3</option>
+              <option value="1zpresso">1Zpresso</option>
+              <option value="baratza">Baratza Encore/Virtuoso</option>
+              <option value="ode">Fellow Ode Gen 2</option>
+            </select>
+          </div>
+        </div>,
+
+        // Step 4: Water
+        <div key="water" className="space-y-4">
+          <h2 className="text-xl font-semibold text-stone-800 mb-2">What water are you using?</h2>
+          <div className="space-y-3">
+            {Object.entries(waterTypes).map(([key, water]) => (
+              <button
+                key={key}
+                onClick={() => updateSetup('waterType', key)}
+                className={`w-full p-4 rounded-xl border-2 text-left transition-all ${
+                  setup.waterType === key
+                    ? 'border-amber-600 bg-amber-50'
+                    : 'border-stone-200 hover:border-stone-300 bg-white'
+                }`}
+              >
+                <div className="font-medium text-stone-800">{water.name}</div>
+                <div className="text-sm text-stone-500">{water.note}</div>
+              </button>
+            ))}
+          </div>
+        </div>,
+      ];
+
+      const canProceed = () => {
+        switch (step) {
+          case 0: return setup.brewer !== '';
+          case 1: return setup.coffeeProfile !== '';
+          case 2: return true; // Coffee details are optional
+          case 3: return true;
+          case 4: return true;
+          default: return false;
+        }
+      };
+
+      const formatTime = (seconds) => {
+        const mins = Math.floor(seconds / 60);
+        const secs = seconds % 60;
+        return `${mins}:${secs.toString().padStart(2, '0')}`;
+      };
+
+      if (showRecipe) {
+        const recipe = generateRecipe();
+        
+        return (
+          <div className="min-h-screen bg-gradient-to-b from-amber-50 to-orange-50 p-4">
+            <div className="max-w-lg mx-auto">
+              <button
+                onClick={() => setShowRecipe(false)}
+                className="flex items-center gap-1 text-stone-600 hover:text-stone-800 mb-4"
+              >
+                <ChevronLeft size={20} />
+                <span>Back to setup</span>
+              </button>
+
+              <div className="bg-white rounded-2xl shadow-lg p-6 mb-4">
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="w-12 h-12 bg-amber-100 rounded-full flex items-center justify-center">
+                    <Coffee className="text-amber-700" size={24} />
+                  </div>
+                  <div>
+                    <h1 className="text-xl font-bold text-stone-800">
+                      {recipe.coffeeName ? recipe.coffeeName : `Your ${recipe.brewer.name} Recipe`}
+                    </h1>
+                    <p className="text-stone-500">
+                      {recipe.origin ? `${recipe.origin.name} · ` : ''}{recipe.profile.name}
+                      {recipe.process ? ` · ${recipe.process.name}` : ''}
+                    </p>
+                  </div>
+                </div>
+
+                {recipe.flavorNotes && (
+                  <div className="mb-4 p-3 bg-amber-50 rounded-xl">
+                    <span className="text-sm font-medium text-amber-800">Looking for: </span>
+                    <span className="text-sm text-amber-700">{recipe.flavorNotes}</span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-4 mb-6">
+                  <div className="bg-stone-50 rounded-xl p-4">
+                    <div className="flex items-center gap-2 text-stone-500 mb-1">
+                      <Scale size={16} />
+                      <span className="text-sm">Coffee</span>
+                    </div>
+                    <div className="text-2xl font-bold text-stone-800">{recipe.coffeeAmount}g</div>
+                  </div>
+                  <div className="bg-stone-50 rounded-xl p-4">
+                    <div className="flex items-center gap-2 text-stone-500 mb-1">
+                      <Droplets size={16} />
+                      <span className="text-sm">Water</span>
+                    </div>
+                    <div className="text-2xl font-bold text-stone-800">{recipe.waterAmount}g</div>
+                  </div>
+                  <div className="bg-stone-50 rounded-xl p-4">
+                    <div className="flex items-center gap-2 text-stone-500 mb-1">
+                      <Thermometer size={16} />
+                      <span className="text-sm">Temperature</span>
+                    </div>
+                    <div className="text-2xl font-bold text-stone-800">{recipe.temp}°C</div>
+                    <div className="text-sm text-stone-500">{Math.round(recipe.temp * 9/5 + 32)}°F</div>
+                  </div>
+                  <div className="bg-stone-50 rounded-xl p-4">
+                    <div className="flex items-center gap-2 text-stone-500 mb-1">
+                      <Clock size={16} />
+                      <span className="text-sm">Total Time</span>
+                    </div>
+                    <div className="text-2xl font-bold text-stone-800">{formatTime(recipe.totalTime.min)}</div>
+                    <div className="text-sm text-stone-500">to {formatTime(recipe.totalTime.max)}</div>
+                  </div>
+                </div>
+
+                <div className="mb-6">
+                  <h3 className="font-semibold text-stone-800 mb-2">Grind Size: {recipe.grindSize}</h3>
+                  <p className="text-stone-600 mb-2">{recipe.grindDescription}</p>
+                  {setup.grinder && recipe.grindSettings[setup.grinder] && (
+                    <div className="bg-amber-50 rounded-lg p-3 text-amber-800 mb-2">
+                      <span className="font-medium">Your grinder:</span> {recipe.grindSettings[setup.grinder]}
+                    </div>
+                  )}
+                  {recipe.grindNotes.length > 0 && (
+                    <div className="text-sm text-stone-500 italic">
+                      {recipe.grindNotes.join('. ')}
+                    </div>
+                  )}
+                </div>
+
+                <div className="mb-6">
+                  <h3 className="font-semibold text-stone-800 mb-2">Ratio</h3>
+                  <p className="text-stone-600">1:{recipe.ratio} (coffee to water)</p>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-2xl shadow-lg p-6 mb-4">
+                <h2 className="text-lg font-bold text-stone-800 mb-4">Brew Steps</h2>
+                
+                <div className="space-y-4">
+                  <div className="flex gap-4 pb-4 border-b border-stone-100">
+                    <div className="w-16 text-sm font-medium text-stone-500">Prep</div>
+                    <div className="flex-1">
+                      <p className="text-stone-800">Rinse filter with hot water, discard rinse water. Add ground coffee and create a small well in the center.</p>
+                    </div>
+                  </div>
+                  
+                  {recipe.pourSteps.map((step, index) => (
+                    <div key={index} className="flex gap-4 pb-4 border-b border-stone-100 last:border-0">
+                      <div className="w-16 text-sm font-medium text-amber-600">{formatTime(step.time)}</div>
+                      <div className="flex-1">
+                        <p className="text-stone-800">{step.action}</p>
+                      </div>
+                    </div>
+                  ))}
+                  
+                  <div className="flex gap-4">
+                    <div className="w-16 text-sm font-medium text-stone-500">{formatTime(recipe.totalTime.min)}</div>
+                    <div className="flex-1">
+                      <p className="text-stone-800">Drawdown complete. Remove dripper and enjoy!</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-2xl shadow-lg p-6 mb-4">
+                <div className="flex items-start gap-3">
+                  <Info className="text-amber-600 flex-shrink-0 mt-1" size={20} />
+                  <div>
+                    <h3 className="font-semibold text-stone-800 mb-3">Tips for this brew</h3>
+                    <div className="space-y-2">
+                      {recipe.tips.map((tip, index) => (
+                        <p key={index} className="text-stone-600 text-sm">{tip}</p>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {recipe.daysOffRoast && (
+                <div className="bg-white rounded-2xl shadow-lg p-6 mb-4">
+                  <h3 className="font-semibold text-stone-800 mb-2">Freshness</h3>
+                  <p className="text-stone-600">
+                    At <span className="font-medium">{recipe.daysOffRoast} days</span> off roast: {' '}
+                    {recipe.daysOffRoast < 5 ? 'Very fresh! Expect vigorous blooming and bright, lively flavors. Some prefer to wait a few more days for flavors to settle.' :
+                     recipe.daysOffRoast < 14 ? 'Peak window. CO2 has settled but aromatics are still vibrant. Ideal for most coffees.' :
+                     recipe.daysOffRoast < 21 ? 'Still delicious. Flavors may be slightly muted but well-integrated.' :
+                     'Consider using soon. Grinding finer can help extract more from staling beans.'}
+                  </p>
+                </div>
+              )}
+
+              <div className="bg-white rounded-2xl shadow-lg p-6">
+                <h3 className="font-semibold text-stone-800 mb-3">Troubleshooting</h3>
+                <div className="space-y-2">
+                  <button
+                    onClick={() => setExpandedTroubleshoot(expandedTroubleshoot === 'bitter' ? null : 'bitter')}
+                    className="w-full text-left"
+                  >
+                    <div className={`p-3 rounded-xl transition-colors ${expandedTroubleshoot === 'bitter' ? 'bg-amber-50' : 'bg-stone-50 hover:bg-stone-100'}`}>
+                      <div className="flex items-center justify-between">
+                        <p className="font-medium text-stone-700">Too bitter or harsh?</p>
+                        <ChevronDown 
+                          size={18} 
+                          className={`text-stone-400 transition-transform ${expandedTroubleshoot === 'bitter' ? 'rotate-180' : ''}`} 
+                        />
+                      </div>
+                      {expandedTroubleshoot === 'bitter' && (
+                        <div className="mt-3 pt-3 border-t border-amber-200 text-sm text-stone-600 space-y-3">
+                          <p><strong>What's happening:</strong> Over-extraction. You're pulling too many compounds from the coffee, including unpleasant bitter ones that extract late.</p>
+                          <div>
+                            <p className="font-medium text-stone-700 mb-1">Try these fixes (in order):</p>
+                            <ol className="list-decimal list-inside space-y-1 ml-2">
+                              <li><strong>Grind coarser</strong> — This is usually the fix. Go {setup.grinder === 'ode' ? '0.1-0.2 settings coarser' : '1-2 clicks coarser'} and taste again.</li>
+                              <li><strong>Lower water temperature</strong> — Drop 2-3°C. Hot water extracts faster.</li>
+                              <li><strong>Pour faster</strong> — Less contact time means less extraction.</li>
+                              <li><strong>Use less coffee</strong> — Higher ratios (more water per gram) can taste cleaner.</li>
+                            </ol>
+                          </div>
+                          <p className="text-stone-500 italic">Also check: Is your coffee very dark roasted? Dark roasts extract quickly and may need temps as low as 88-90°C.</p>
+                        </div>
+                      )}
+                    </div>
+                  </button>
+
+                  <button
+                    onClick={() => setExpandedTroubleshoot(expandedTroubleshoot === 'sour' ? null : 'sour')}
+                    className="w-full text-left"
+                  >
+                    <div className={`p-3 rounded-xl transition-colors ${expandedTroubleshoot === 'sour' ? 'bg-amber-50' : 'bg-stone-50 hover:bg-stone-100'}`}>
+                      <div className="flex items-center justify-between">
+                        <p className="font-medium text-stone-700">Too sour or weak?</p>
+                        <ChevronDown 
+                          size={18} 
+                          className={`text-stone-400 transition-transform ${expandedTroubleshoot === 'sour' ? 'rotate-180' : ''}`} 
+                        />
+                      </div>
+                      {expandedTroubleshoot === 'sour' && (
+                        <div className="mt-3 pt-3 border-t border-amber-200 text-sm text-stone-600 space-y-3">
+                          <p><strong>What's happening:</strong> Under-extraction. You're not pulling enough sweetness and body from the coffee, leaving it tasting sharp and thin.</p>
+                          <div>
+                            <p className="font-medium text-stone-700 mb-1">Try these fixes (in order):</p>
+                            <ol className="list-decimal list-inside space-y-1 ml-2">
+                              <li><strong>Grind finer</strong> — This is usually the fix. Go {setup.grinder === 'ode' ? '0.1-0.2 settings finer' : '1-2 clicks finer'} and taste again.</li>
+                              <li><strong>Raise water temperature</strong> — Go up 2-3°C to boost extraction.</li>
+                              <li><strong>Pour slower</strong> — More contact time means more extraction.</li>
+                              <li><strong>Extend bloom time</strong> — Let CO2 escape fully so water can penetrate the grounds.</li>
+                            </ol>
+                          </div>
+                          <p className="text-stone-500 italic">Also check: Is your coffee very light roasted or very fresh? Light roasts need higher temps (98-100°C) and fresh coffee needs longer blooms.</p>
+                        </div>
+                      )}
+                    </div>
+                  </button>
+
+                  <button
+                    onClick={() => setExpandedTroubleshoot(expandedTroubleshoot === 'fast' ? null : 'fast')}
+                    className="w-full text-left"
+                  >
+                    <div className={`p-3 rounded-xl transition-colors ${expandedTroubleshoot === 'fast' ? 'bg-amber-50' : 'bg-stone-50 hover:bg-stone-100'}`}>
+                      <div className="flex items-center justify-between">
+                        <p className="font-medium text-stone-700">Draining too fast?</p>
+                        <ChevronDown 
+                          size={18} 
+                          className={`text-stone-400 transition-transform ${expandedTroubleshoot === 'fast' ? 'rotate-180' : ''}`} 
+                        />
+                      </div>
+                      {expandedTroubleshoot === 'fast' && (
+                        <div className="mt-3 pt-3 border-t border-amber-200 text-sm text-stone-600 space-y-3">
+                          <p><strong>What's happening:</strong> Water is flowing through too quickly, under-extracting the coffee. Your total brew time is shorter than expected.</p>
+                          <div>
+                            <p className="font-medium text-stone-700 mb-1">Try these fixes:</p>
+                            <ol className="list-decimal list-inside space-y-1 ml-2">
+                              <li><strong>Grind finer</strong> — Finer particles slow water flow. Go {setup.grinder === 'ode' ? '0.1-0.2 settings finer' : '2-3 clicks finer'}.</li>
+                              <li><strong>Pour more gently</strong> — Aggressive pouring disturbs the bed and creates channels.</li>
+                              <li><strong>Check your filter</strong> — Make sure it's seated properly with no gaps.</li>
+                              <li><strong>Use more coffee</strong> — A deeper bed naturally slows flow.</li>
+                            </ol>
+                          </div>
+                          <p className="text-stone-500 italic">Target brew times: {recipe.brewer.name} typically finishes in {formatTime(recipe.totalTime.min)}-{formatTime(recipe.totalTime.max)}. Under {formatTime(recipe.totalTime.min - 30)} suggests too fast.</p>
+                        </div>
+                      )}
+                    </div>
+                  </button>
+
+                  <button
+                    onClick={() => setExpandedTroubleshoot(expandedTroubleshoot === 'slow' ? null : 'slow')}
+                    className="w-full text-left"
+                  >
+                    <div className={`p-3 rounded-xl transition-colors ${expandedTroubleshoot === 'slow' ? 'bg-amber-50' : 'bg-stone-50 hover:bg-stone-100'}`}>
+                      <div className="flex items-center justify-between">
+                        <p className="font-medium text-stone-700">Draining too slow?</p>
+                        <ChevronDown 
+                          size={18} 
+                          className={`text-stone-400 transition-transform ${expandedTroubleshoot === 'slow' ? 'rotate-180' : ''}`} 
+                        />
+                      </div>
+                      {expandedTroubleshoot === 'slow' && (
+                        <div className="mt-3 pt-3 border-t border-amber-200 text-sm text-stone-600 space-y-3">
+                          <p><strong>What's happening:</strong> Water is flowing too slowly, potentially over-extracting. Brew is taking longer than expected and may taste muddy or bitter.</p>
+                          <div>
+                            <p className="font-medium text-stone-700 mb-1">Try these fixes:</p>
+                            <ol className="list-decimal list-inside space-y-1 ml-2">
+                              <li><strong>Grind coarser</strong> — Coarser particles allow faster flow. Go {setup.grinder === 'ode' ? '0.1-0.2 settings coarser' : '2-3 clicks coarser'}.</li>
+                              <li><strong>Pour more gently</strong> — Aggressive pouring creates fines that clog the filter.</li>
+                              <li><strong>Check grinder for fines</strong> — Old burrs or low-quality grinders produce excess fine particles.</li>
+                              <li><strong>Use less coffee</strong> — A shallower bed drains faster.</li>
+                            </ol>
+                          </div>
+                          <p className="text-stone-500 italic">Target brew times: {recipe.brewer.name} typically finishes in {formatTime(recipe.totalTime.min)}-{formatTime(recipe.totalTime.max)}. Over {formatTime(recipe.totalTime.max + 30)} suggests too slow.</p>
+                        </div>
+                      )}
+                    </div>
+                  </button>
+
+                  <button
+                    onClick={() => setExpandedTroubleshoot(expandedTroubleshoot === 'flat' ? null : 'flat')}
+                    className="w-full text-left"
+                  >
+                    <div className={`p-3 rounded-xl transition-colors ${expandedTroubleshoot === 'flat' ? 'bg-amber-50' : 'bg-stone-50 hover:bg-stone-100'}`}>
+                      <div className="flex items-center justify-between">
+                        <p className="font-medium text-stone-700">Tastes flat or muted?</p>
+                        <ChevronDown 
+                          size={18} 
+                          className={`text-stone-400 transition-transform ${expandedTroubleshoot === 'flat' ? 'rotate-180' : ''}`} 
+                        />
+                      </div>
+                      {expandedTroubleshoot === 'flat' && (
+                        <div className="mt-3 pt-3 border-t border-amber-200 text-sm text-stone-600 space-y-3">
+                          <p><strong>What's happening:</strong> The coffee lacks vibrancy and tastes dull. This can be a water issue, freshness issue, or extraction problem.</p>
+                          <div>
+                            <p className="font-medium text-stone-700 mb-1">Try these fixes:</p>
+                            <ol className="list-decimal list-inside space-y-1 ml-2">
+                              <li><strong>Check coffee freshness</strong> — Coffee over 3-4 weeks from roast loses aromatics. {recipe.daysOffRoast > 21 ? 'Your coffee may be past peak.' : ''}</li>
+                              <li><strong>Check your water</strong> — Distilled or very soft water makes flat coffee. Try bottled spring water.</li>
+                              <li><strong>Raise temperature</strong> — Higher temps extract more aromatics.</li>
+                              <li><strong>Dial in extraction</strong> — Flat can mean slightly under-extracted. Try grinding a touch finer.</li>
+                            </ol>
+                          </div>
+                          <p className="text-stone-500 italic">Water matters more than most people think. If everything else is dialed in, try a different water source.</p>
+                        </div>
+                      )}
+                    </div>
+                  </button>
+
+                  <button
+                    onClick={() => setExpandedTroubleshoot(expandedTroubleshoot === 'inconsistent' ? null : 'inconsistent')}
+                    className="w-full text-left"
+                  >
+                    <div className={`p-3 rounded-xl transition-colors ${expandedTroubleshoot === 'inconsistent' ? 'bg-amber-50' : 'bg-stone-50 hover:bg-stone-100'}`}>
+                      <div className="flex items-center justify-between">
+                        <p className="font-medium text-stone-700">Inconsistent results?</p>
+                        <ChevronDown 
+                          size={18} 
+                          className={`text-stone-400 transition-transform ${expandedTroubleshoot === 'inconsistent' ? 'rotate-180' : ''}`} 
+                        />
+                      </div>
+                      {expandedTroubleshoot === 'inconsistent' && (
+                        <div className="mt-3 pt-3 border-t border-amber-200 text-sm text-stone-600 space-y-3">
+                          <p><strong>What's happening:</strong> Each brew tastes different even with the same recipe. This usually comes down to technique consistency or measurement precision.</p>
+                          <div>
+                            <p className="font-medium text-stone-700 mb-1">Lock in consistency:</p>
+                            <ol className="list-decimal list-inside space-y-1 ml-2">
+                              <li><strong>Use a scale</strong> — {setup.hasScale ? 'Great, you have one!' : 'This is the single biggest improvement you can make.'} Weigh coffee AND water.</li>
+                              <li><strong>Use a timer</strong> — Track bloom time and total brew time every time.</li>
+                              <li><strong>Standardize your pour</strong> — Same height, same speed, same pattern. {setup.hasGooseneck ? '' : 'A gooseneck kettle helps tremendously with pour control.'}</li>
+                              <li><strong>Grind fresh</strong> — Pre-ground coffee changes day to day as it stales.</li>
+                              <li><strong>Control water temp</strong> — Boiling water off a regular kettle drops temp fast. A temp-controlled kettle helps.</li>
+                            </ol>
+                          </div>
+                          <p className="text-stone-500 italic">Pro tip: Keep a simple log of your brews. Note grind setting, brew time, and taste. Patterns will emerge.</p>
+                        </div>
+                      )}
+                    </div>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div className="min-h-screen bg-gradient-to-b from-amber-50 to-orange-50 p-4">
+          <div className="max-w-lg mx-auto">
+            <div className="text-center mb-8 pt-4">
+              <div className="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <Coffee className="text-amber-700" size={32} />
+              </div>
+              <h1 className="text-2xl font-bold text-stone-800">Pour Over Guide</h1>
+              <p className="text-stone-500 mt-1">Get a personalized recipe for your setup</p>
+            </div>
+
+            <div className="flex justify-center gap-2 mb-6">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <div
+                  key={i}
+                  className={`h-2 rounded-full transition-all ${
+                    i === step ? 'w-8 bg-amber-600' : i < step ? 'w-2 bg-amber-400' : 'w-2 bg-stone-300'
+                  }`}
+                />
+              ))}
+            </div>
+
+            <div className="bg-white rounded-2xl shadow-lg p-6 mb-6">
+              {steps[step]}
+            </div>
+
+            <div className="flex gap-3">
+              {step > 0 && (
+                <button
+                  onClick={() => setStep(step - 1)}
+                  className="flex items-center justify-center gap-1 px-6 py-3 rounded-xl border-2 border-stone-200 text-stone-600 hover:bg-stone-50 transition-colors"
+                >
+                  <ChevronLeft size={20} />
+                  Back
+                </button>
+              )}
+              
+              {step < steps.length - 1 ? (
+                <button
+                  onClick={() => setStep(step + 1)}
+                  disabled={!canProceed()}
+                  className={`flex-1 flex items-center justify-center gap-1 px-6 py-3 rounded-xl font-medium transition-colors ${
+                    canProceed()
+                      ? 'bg-amber-600 text-white hover:bg-amber-700'
+                      : 'bg-stone-200 text-stone-400 cursor-not-allowed'
+                  }`}
+                >
+                  Next
+                  <ChevronRight size={20} />
+                </button>
+              ) : (
+                <button
+                  onClick={() => setShowRecipe(true)}
+                  className="flex-1 flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-amber-600 text-white font-medium hover:bg-amber-700 transition-colors"
+                >
+                  <Coffee size={20} />
+                  Get My Recipe
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<PourOverApp />);
+  </script>
+</body>
+</html>
